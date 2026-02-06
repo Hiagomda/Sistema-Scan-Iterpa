@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: scan_app
+    restart: always
+    depends_on:
+      - postgres
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: scan_documents
+      DB_USER: scan_user
+      DB_PASSWORD: scan_password
+      MAX_UPLOAD_MB: 200
+    volumes:
+      - ./uploads:/app/uploads
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: scan_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: scan_user
+      POSTGRES_PASSWORD: scan_password
+      POSTGRES_DB: scan_documents
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scan_user -d scan_documents"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
