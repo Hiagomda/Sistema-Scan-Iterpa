@@ -1,5 +1,4 @@
-# Script para disparar deploy remoto via webhook
-# Execute do seu computador local para fazer deploy no servidor
+# Disparar deploy via webhook
 
 param(
     [Parameter(Mandatory=$true)]
@@ -12,8 +11,7 @@ param(
     [string]$Secret = "change_this_secret_key_123"
 )
 
-Write-Host "=== Disparando Deploy Remoto ===" -ForegroundColor Green
-Write-Host "Servidor: http://${ServerIP}:${Port}" -ForegroundColor Cyan
+Write-Host "Disparando deploy para $ServerIP" -ForegroundColor Green
 
 try {
     $body = @{
@@ -23,13 +21,10 @@ try {
     
     $response = Invoke-RestMethod -Uri "http://${ServerIP}:${Port}/deploy/" -Method POST -Body $body -ContentType "application/json" -TimeoutSec 30
     
-    Write-Host "`nResposta do servidor:" -ForegroundColor Yellow
     Write-Host $response.message -ForegroundColor Green
-    Write-Host "`nDeploy disparado com sucesso!" -ForegroundColor Green
-    Write-Host "Aguarde alguns minutos para a aplicação reiniciar." -ForegroundColor Cyan
+    Write-Host "Deploy disparado!" -ForegroundColor Green
     
 } catch {
-    Write-Host "`nERRO ao disparar deploy:" -ForegroundColor Red
-    Write-Host $_.Exception.Message -ForegroundColor Red
+    Write-Host "`nErro: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 }
