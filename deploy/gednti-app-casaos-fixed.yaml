@@ -1,0 +1,118 @@
+name: scan_app
+services:
+  gednti-db:
+    cpu_shares: 90
+    command: []
+    container_name: gednti-db
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+    environment:
+      - MYSQL_DATABASE=scan_db
+      - MYSQL_PASSWORD=it_nti1973
+      - MYSQL_ROOT_PASSWORD=it_nti1973
+      - MYSQL_USER=scan_admin
+    hostname: gednti-db
+    healthcheck:
+      test:
+        - CMD
+        - mysqladmin
+        - ping
+        - -h
+        - localhost
+        - -uroot
+        - -pit_nti1973
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: mariadb:10.11
+    labels:
+      icon: https://icon.casaos.io/main/all/gednti-db.png
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/scan_app/db
+        target: /var/lib/mysql
+    ports: []
+    devices: []
+    cap_add: []
+    networks:
+      - gednti-db
+    privileged: false
+
+  gednti-node:
+    cpu_shares: 90
+    command:
+      - sh
+      - -c
+      - npm ci --omit=dev && npm start
+    container_name: gednti-node
+    depends_on:
+      gednti-db:
+        condition: service_healthy
+        required: true
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+    environment:
+      - BACKEND_URL=http://localhost:3000
+      - DB_DIALECT=mysql
+      - DB_HOST=gednti-db
+      - DB_NAME=scan_db
+      - DB_PASS=it_nti1973
+      - DB_PORT=3306
+      - DB_USER=scan_admin
+      - JWT_SECRET=JwT!x9Vb2Lpq7
+      - MAX_BLOB_MB=15
+      - MAX_UPLOAD_MB=2000
+      - NODE_ENV=production
+      - PORT=3000
+    hostname: gednti-node
+    image: node:24-bookworm-slim
+    labels:
+      icon: https://icon.casaos.io/main/all/gednti-db.png
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    ports:
+      - target: 3000
+        published: "3000"
+        protocol: tcp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/scan_app/www/scan
+        target: /usr/src/app
+      - type: bind
+        source: /DATA/AppData/scan_app/www/scan/uploads
+        target: /usr/src/app/uploads
+      - type: bind
+        source: /DATA/AppData/scan_app/www/scan/logs
+        target: /usr/src/app/logs
+    devices: []
+    cap_add: []
+    networks:
+      - gednti-db
+    privileged: false
+
+networks:
+  gednti-db:
+    name: gednti-db
+
+x-casaos:
+  author: self
+  category: self
+  hostname: ""
+  icon: https://icon.casaos.io/main/all/gednti-db.png
+  index: /
+  is_uncontrolled: false
+  port_map: ""
+  scheme: http
+  store_app_id: scan_app
+  title:
+    custom: scan-app
+    en_us: scan-app

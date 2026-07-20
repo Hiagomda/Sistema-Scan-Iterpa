@@ -1,33 +1,47 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const cookieParser = require('cookie-parser');
 require('dotenv').config();
 
 const { connectDB } = require('./config/database');
 const documentosRoutes = require('./routes/documentos');
+const authRoutes = require('./routes/auth');
+const usuariosRoutes = require('./routes/usuarios');
+const logsRoutes = require('./routes/logs');
+const { autenticado } = require('./middleware/auth');
+
+require('./models/usuario');
+require('./models/documento');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Middlewares
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
-// Servir arquivos estáticos da pasta uploads (opcional)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Servir interface frontend
-app.use(express.static(path.join(__dirname, 'public')));
+app.use('/login', express.static(path.join(__dirname, 'public', 'login')));
+app.use('/signup', express.static(path.join(__dirname, 'public', 'signup')));
+app.use('/app', autenticado, express.static(path.join(__dirname, 'public', 'app')));
 
-// Rotas da API
-app.use('/', documentosRoutes);
+app.get('/', (req, res) => {
+  res.redirect('/login/');
+});
 
-// Tratamento de erros do Multer
+app.use('/', authRoutes);
+app.use('/usuarios', usuariosRoutes);
+app.use('/logs', logsRoutes);
+
+app.use('/documentos', autenticado, documentosRoutes);
+
 app.use((err, req, res, next) => {
   if (err instanceof require('multer').MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      const maxUploadMb = parseInt(process.env.MAX_UPLOAD_MB || '200', 10);
+      const maxUploadMb = parseInt(process.env.MAX_UPLOAD_MB || '2048', 10);
       return res.status(400).json({ 
         erro: `Arquivo muito grande. Tamanho máximo: ${maxUploadMb}MB` 
       });
@@ -51,14 +65,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Rota 404
 app.use((req, res) => {
   res.status(404).json({ 
     erro: 'Endpoint não encontrado' 
   });
 });
 
-// Inicializar servidor
 const startServer = async () => {
   try {
     // Conectar ao banco de dados

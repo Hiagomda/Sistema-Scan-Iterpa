@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadastro - Sistema de Digitalização</title>
+  <style>
+    :root {
+      --background: #081120;
+      --foreground: #eef4ff;
+      --card: rgba(10, 18, 34, 0.88);
+      --line: rgba(255, 255, 255, 0.12);
+      --muted: #8ea4c9;
+      --accent: #72d4ff;
+      --accent-strong: #b7f0ff;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: Geist, "Segoe UI", Arial, sans-serif;
+      color: var(--foreground);
+      background:
+        radial-gradient(circle at top left, rgba(130, 216, 255, 0.11), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(130, 216, 255, 0.07), transparent 28%),
+        linear-gradient(135deg, #06101f 0%, #0b1627 54%, #122238 100%);
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(114, 212, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(114, 212, 255, 0.08) 1px, transparent 1px);
+      background-size: 90px 90px;
+      opacity: 0.3;
+      transform: perspective(700px) rotateX(62deg) translateY(16vh) scale(1.2);
+      transform-origin: center top;
+      animation: gridMove 10s linear infinite;
+      pointer-events: none;
+    }
+
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      opacity: 0.58;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(70px);
+      pointer-events: none;
+      mix-blend-mode: screen;
+      opacity: 0.4;
+      animation: orbPulse 8s ease-in-out infinite;
+    }
+
+    .orb.one {
+      width: 24rem;
+      height: 24rem;
+      top: 6%;
+      right: 7%;
+      background: rgba(114, 212, 255, 0.22);
+    }
+
+    .orb.two {
+      width: 18rem;
+      height: 18rem;
+      bottom: 10%;
+      left: 7%;
+      background: rgba(130, 216, 255, 0.08);
+      animation-delay: 1.5s;
+    }
+
+    .orb.three {
+      width: 14rem;
+      height: 14rem;
+      top: 42%;
+      left: 48%;
+      background: rgba(130, 216, 255, 0.06);
+      animation-delay: 3s;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+    }
+
+    .wrap {
+      width: min(100%, 1320px);
+      display: grid;
+      place-items: center;
+    }
+
+    .card {
+      position: relative;
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+      width: min(100%, 520px);
+      padding: 2rem;
+      animation: fadeRise 1000ms ease 120ms both;
+    }
+
+    .card-inner {
+      position: relative;
+      padding: 1.35rem;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+      overflow: hidden;
+    }
+
+    .card-inner::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(114, 212, 255, 0.08), transparent 55%, rgba(139, 92, 246, 0.08));
+      pointer-events: none;
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(114, 212, 255, 0.9), transparent);
+      animation: scanMove 4s linear infinite;
+      opacity: 0.8;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.75rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .brand-mark {
+      width: 4rem;
+      height: 4rem;
+      border-radius: 1rem;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #7fd6ff, #c8efff);
+      color: #081120;
+      box-shadow: 0 0 24px rgba(130, 216, 255, 0.24);
+      animation: pulseGlow 3s ease-in-out infinite;
+    }
+
+    .brand-mark svg {
+      width: 1.9rem;
+      height: 1.9rem;
+    }
+
+    .brand h2 {
+      margin: 0;
+      font-size: 1.38rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand p {
+      margin: 0.2rem 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .form {
+      margin-top: 1.5rem;
+      display: grid;
+      gap: 1.1rem;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .field {
+      position: relative;
+      animation: fieldIn 700ms ease both;
+    }
+
+    .field:nth-child(1) { animation-delay: 0ms; }
+    .field:nth-child(2) { animation-delay: 80ms; }
+    .field:nth-child(3) { animation-delay: 160ms; }
+    .field:nth-child(4) { animation-delay: 240ms; }
+    .field:nth-child(5) { animation-delay: 320ms; }
+
+    label {
+      display: block;
+      margin-bottom: 0.45rem;
+      color: rgba(238, 244, 255, 0.86);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      position: relative;
+      border-radius: 0.95rem;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+
+    .input-wrap:focus-within {
+      border-color: rgba(114, 212, 255, 0.72);
+      box-shadow: 0 0 0 4px rgba(114, 212, 255, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 0.95rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1.05rem;
+      height: 1.05rem;
+      color: rgba(238, 244, 255, 0.52);
+      pointer-events: none;
+    }
+
+    input {
+      width: 100%;
+      padding: 1rem 1rem 1rem 2.8rem;
+      border: 0;
+      outline: none;
+      border-radius: 0.95rem;
+      background: transparent;
+      color: var(--foreground);
+      font-size: 1rem;
+    }
+
+    input::placeholder { color: rgba(238, 244, 255, 0.36); }
+
+    .password-toggle {
+      position: absolute;
+      right: 0.45rem;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      cursor: pointer;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.65rem;
+      background: transparent;
+      color: rgba(238, 244, 255, 0.62);
+      display: grid;
+      place-items: center;
+    }
+
+    .password-toggle:hover { color: var(--foreground); background: rgba(255, 255, 255, 0.04); }
+
+    .actions {
+      margin-top: 1.5rem;
+      display: grid;
+      gap: 0.8rem;
+    }
+
+    .btn {
+      position: relative;
+      border: 0;
+      cursor: pointer;
+      border-radius: 0.95rem;
+      padding: 0.95rem 1.05rem;
+      font-weight: 700;
+      font-size: 0.98rem;
+      overflow: hidden;
+      transition: all 200ms ease;
+    }
+
+    .btn-primary {
+      color: #06111f;
+      background: linear-gradient(135deg, #8bdcff, #c8f1ff);
+      box-shadow: 0 12px 24px rgba(130, 216, 255, 0.2);
+    }
+
+    .btn-primary:hover { filter: brightness(1.04); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-secondary {
+      color: var(--foreground);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .btn .arrow {
+      display: inline-block;
+      margin-left: 0.5rem;
+      transition: transform 180ms ease;
+    }
+
+    .btn-primary:hover .arrow { transform: translateX(3px); }
+
+    .message {
+      min-height: 1.5rem;
+      margin-top: 0.9rem;
+      color: #ffd166;
+      font-size: 0.88rem;
+    }
+
+    .message.error {
+      color: #ff6b6b;
+    }
+
+    .message.success {
+      color: #51cf66;
+    }
+
+    .footer {
+      margin-top: 1.2rem;
+      padding: 0.95rem 1rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    .footer strong { color: var(--foreground); }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+      transition: color 200ms ease;
+    }
+
+    .footer a:hover { color: var(--accent-strong); }
+
+    .corner {
+      position: absolute;
+      width: 2rem;
+      height: 2rem;
+      border-color: rgba(114, 212, 255, 0.45);
+      pointer-events: none;
+    }
+
+    .corner.tl { top: 0; left: 0; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 1.25rem; }
+    .corner.tr { top: 0; right: 0; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 1.25rem; }
+    .corner.bl { bottom: 0; left: 0; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 1.25rem; }
+    .corner.br { bottom: 0; right: 0; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 1.25rem; }
+
+    @keyframes fadeRise {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(114, 212, 255, 0.18), 0 0 36px rgba(114, 212, 255, 0.06); }
+      50% { box-shadow: 0 0 28px rgba(114, 212, 255, 0.34), 0 0 60px rgba(114, 212, 255, 0.14); }
+    }
+
+    @keyframes scanMove {
+      0% { transform: translateY(0); opacity: 0; }
+      12% { opacity: 1; }
+      100% { transform: translateY(650px); opacity: 0; }
+    }
+
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(1); opacity: 0.28; }
+      50% { transform: scale(1.12); opacity: 0.42; }
+    }
+
+    @keyframes gridMove {
+      0% { transform: perspective(700px) rotateX(62deg) translateY(16vh) scale(1.2); }
+      100% { transform: perspective(700px) rotateX(62deg) translateY(20vh) scale(1.2); }
+    }
+
+    @keyframes fieldIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @media (max-width: 640px) {
+      .shell { padding: 1rem; }
+      .card { border-radius: 22px; padding: 1.25rem; }
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="orb one"></div>
+  <div class="orb two"></div>
+  <div class="orb three"></div>
+
+  <main class="shell">
+    <div class="wrap">
+      <section class="card">
+        <div class="card-inner">
+          <div class="scan-line"></div>
+          <div class="corner tl"></div>
+          <div class="corner tr"></div>
+          <div class="corner bl"></div>
+          <div class="corner br"></div>
+
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 20V4H14L19 9V20H5Z" fill="currentColor" opacity="0.96" />
+                <path d="M14 4V9H19" fill="none" stroke="#06111f" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M8 13H16M8 16H16" stroke="#06111f" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
+              </svg>
+            </div>
+            <div>
+              <h2>ITERPA</h2>
+              <p>Criar Novo Usuário</p>
+            </div>
+          </div>
+
+          <form id="signupForm" class="form">
+            <div class="form-row">
+              <div class="field">
+                <label for="nome">Nome</label>
+                <div class="input-wrap">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M4 22C4 17.5817 7.58172 14 12 14C16.4183 14 20 17.5817 20 22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                  <input id="nome" name="nome" placeholder="Ex: João" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="sobrenome">Sobrenome</label>
+                <div class="input-wrap">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M4 22C4 17.5817 7.58172 14 12 14C16.4183 14 20 17.5817 20 22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                  <input id="sobrenome" name="sobrenome" placeholder="Ex: Silva" required />
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="username">Usuário</label>
+              <div class="input-wrap">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M4 22C4 17.5817 7.58172 14 12 14C16.4183 14 20 17.5817 20 22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input id="username" name="username" autocomplete="username" placeholder="Digite um nome de usuário único" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="password">Senha</label>
+              <div class="input-wrap">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M7 11V8.5C7 5.46243 9.23858 3 12 3C14.7614 3 17 5.46243 17 8.5V11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M6.5 11H17.5C18.3284 11 19 11.6716 19 12.5V19.5C19 20.3284 18.3284 21 17.5 21H6.5C5.67157 21 5 20.3284 5 19.5V12.5C5 11.6716 5.67157 11 6.5 11Z" stroke="currentColor" stroke-width="1.6"/>
+                </svg>
+                <input id="password" type="password" name="password" autocomplete="new-password" placeholder="Digite uma senha segura" required />
+                <button class="password-toggle" type="button" id="togglePassword" aria-label="Mostrar ou ocultar senha">
+                  <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="18" height="18">
+                    <path d="M2 12C2 12 5.5 5 12 5C18.5 5 22 12 22 12C22 12 18.5 19 12 19C5.5 19 2 12 2 12Z" stroke="currentColor" stroke-width="1.6"/>
+                    <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button class="btn btn-primary" type="submit" id="submitBtn">Criar Usuário <span class="arrow">→</span></button>
+              <button class="btn btn-secondary" type="button" onclick="window.location.href='/login'">Voltar ao Login</button>
+            </div>
+          </form>
+
+          <div id="message" class="message"></div>
+
+          <div class="footer">
+            Já tem uma conta? <a href="/login">Faça login aqui</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('signupForm');
+    const messageDiv = document.getElementById('message');
+    const submitBtn = document.getElementById('submitBtn');
+    const passwordInput = document.getElementById('password');
+    const togglePasswordBtn = document.getElementById('togglePassword');
+    const eyeIcon = document.getElementById('eyeIcon');
+
+    // Alterna a visibilidade da senha.
+    togglePasswordBtn.addEventListener('click', () => {
+      const isPassword = passwordInput.type === 'password';
+      passwordInput.type = isPassword ? 'text' : 'password';
+      eyeIcon.style.opacity = isPassword ? '1' : '0.5';
+    });
+
+    // Envia o formulário de cadastro.
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      messageDiv.textContent = '';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Criando...';
+
+      const formData = {
+        nome: document.getElementById('nome').value.trim(),
+        sobrenome: document.getElementById('sobrenome').value.trim(),
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value,
+        role: 'usuario',
+        ativo: true
+      };
+
+      try {
+        const response = await fetch('/usuarios', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(formData)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.erro || 'Erro ao criar usuário');
+        }
+
+        messageDiv.className = 'message success';
+        messageDiv.textContent = '✅ Usuário criado com sucesso! Redirecionando...';
+        
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 2000);
+      } catch (error) {
+        messageDiv.className = 'message error';
+        messageDiv.textContent = '❌ ' + error.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Criar Usuário →';
+      }
+    });
+
+    // Gera o fundo visual da tela.
+    const canvas = document.getElementById('bgCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    
+    let particles = [];
+    const particleCount = 50;
+    
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 2 + 0.5;
+        this.speedX = (Math.random() - 0.5) * 0.5;
+        this.speedY = (Math.random() - 0.5) * 0.5;
+        this.opacity = Math.random() * 0.5 + 0.1;
+      }
+      
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        
+        if (this.x > canvas.width) this.x = 0;
+        if (this.x < 0) this.x = canvas.width;
+        if (this.y > canvas.height) this.y = 0;
+        if (this.y < 0) this.y = canvas.height;
+      }
+      
+      draw() {
+        ctx.fillStyle = `rgba(114, 212, 255, ${this.opacity})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    
+    for (let i = 0; i < particleCount; i++) {
+      particles.push(new Particle());
+    }
+    
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      for (let particle of particles) {
+        particle.update();
+        particle.draw();
+      }
+      
+      requestAnimationFrame(animate);
+    }
+    
+    animate();
+  </script>
+</body>
+</html>

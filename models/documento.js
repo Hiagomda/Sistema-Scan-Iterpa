@@ -47,10 +47,20 @@ const Documento = sequelize.define('Documento', {
       notEmpty: true
     }
   },
+  uploaded_by: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+    comment: 'Usuário que fez o upload do documento'
+  },
   arquivo_pdf: {
     type: DataTypes.STRING(500),
-    allowNull: false,
-    comment: 'Caminho do arquivo PDF no servidor'
+    allowNull: true,
+    comment: 'Caminho do arquivo PDF no servidor (legado)'
+  },
+  arquivo_blob: {
+    type: DataTypes.BLOB('long'),
+    allowNull: true,
+    comment: 'Arquivo PDF armazenado em binário (bytea)'
   },
   texto_extraido: {
     type: DataTypes.TEXT,

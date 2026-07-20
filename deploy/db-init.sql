@@ -1,0 +1,37 @@
+CREATE DATABASE IF NOT EXISTS `scan_db` CHARACTER SET = 'utf8mb4' COLLATE = 'utf8mb4_unicode_ci';
+CREATE USER IF NOT EXISTS 'scan_admin'@'%' IDENTIFIED WITH mysql_native_password BY 'it_nti1973';
+GRANT ALL PRIVILEGES ON `scan_db`.* TO 'scan_admin'@'%';
+CREATE USER IF NOT EXISTS 'scan_app'@'localhost' IDENTIFIED WITH mysql_native_password BY '123456';
+GRANT ALL PRIVILEGES ON `scan_testes`.* TO 'scan_app'@'localhost';
+FLUSH PRIVILEGES;
+USE `scan_db`;
+CREATE TABLE IF NOT EXISTS `usuarios` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(150) NOT NULL UNIQUE,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `role` VARCHAR(50) NOT NULL DEFAULT 'user',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `documentos` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `titulo` VARCHAR(255) DEFAULT NULL,
+  `municipio` VARCHAR(150) DEFAULT NULL,
+  `arquivo_pdf` VARCHAR(1024) DEFAULT NULL,
+  `arquivo_blob` LONGBLOB DEFAULT NULL,
+  `uploaded_by` VARCHAR(100) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `audits` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `evento` VARCHAR(100) NOT NULL,
+  `usuario` VARCHAR(150) DEFAULT NULL,
+  `documento_id` INT DEFAULT NULL,
+  `payload` JSON DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS `scan_testes` CHARACTER SET = 'utf8mb4' COLLATE = 'utf8mb4_unicode_ci';
+GRANT ALL PRIVILEGES ON `scan_testes`.* TO 'scan_app'@'localhost';
+FLUSH PRIVILEGES;

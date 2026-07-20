@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Digitalização</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg1: #07111f;
+      --bg2: #101c31;
+      --panel: rgba(11, 18, 34, 0.9);
+      --line: rgba(114, 212, 255, 0.12);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #72d4ff;
+      --accent2: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 26px 80px rgba(0, 0, 0, 0.38);
+    }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      font-family: Segoe UI, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(114, 212, 255, 0.14), transparent 32%),
+        radial-gradient(circle at bottom right, rgba(34, 197, 94, 0.1), transparent 25%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(114, 212, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(114, 212, 255, 0.06) 1px, transparent 1px);
+      background-size: 88px 88px;
+      opacity: 0.2;
+      transform: perspective(700px) rotateX(60deg) translateY(20vh) scale(1.1);
+      transform-origin: center top;
+      animation: gridMove 12s linear infinite;
+      pointer-events: none;
+    }
+
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(72px);
+      pointer-events: none;
+      opacity: 0.35;
+      animation: orbPulse 8s ease-in-out infinite;
+    }
+
+    .orb.one { width: 22rem; height: 22rem; top: 8%; right: 8%; background: rgba(114, 212, 255, 0.18); }
+    .orb.two { width: 16rem; height: 16rem; bottom: 10%; left: 8%; background: rgba(34, 197, 94, 0.12); animation-delay: 2s; }
+
+    .floating-elements {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .floating-icon {
+      position: absolute;
+      color: rgba(114, 212, 255, 0.2);
+      animation: float 5s ease-in-out infinite;
+    }
+
+    .particle {
+      position: absolute;
+      border-radius: 999px;
+      background: rgba(114, 212, 255, 0.28);
+      box-shadow: 0 0 18px rgba(114, 212, 255, 0.22);
+    }
+
+    .shell {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      padding: 1.5rem;
+    }
+
+    .layout {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .sidebar,
+    .workspace {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      overflow: hidden;
+    }
+
+    .sidebar {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      animation: fadeRise 900ms ease both;
+      position: sticky;
+      top: 1.5rem;
+    }
+
+    .sidebar .eyebrow {
+      display: inline-flex;
+      width: fit-content;
+      padding: 0.45rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid rgba(114, 212, 255, 0.22);
+      background: rgba(114, 212, 255, 0.08);
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.78rem;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.8rem;
+      padding: 1rem 1rem 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .metric {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      border-radius: 18px;
+      padding: 0.95rem 1rem;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 1.15rem;
+      line-height: 1;
+      margin-bottom: 0.35rem;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .sidebar h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 0.95;
+      text-transform: uppercase;
+      letter-spacing: -0.05em;
+    }
+
+    .sidebar h1 span {
+      display: block;
+      color: transparent;
+      background: linear-gradient(180deg, rgba(238, 244, 255, 0.88), rgba(114, 212, 255, 0.18));
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: titlePulse 4s ease-in-out infinite;
+    }
+
+    .sidebar .nti {
+      font-size: clamp(4rem, 16vw, 7rem);
+      line-height: 1;
+      font-weight: 900;
+      color: transparent;
+      background: linear-gradient(180deg, rgba(114, 212, 255, 0.26), rgba(114, 212, 255, 0.04));
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: ntiGlow 3s ease-in-out infinite;
+      margin-top: 0.25rem;
+    }
+
+    .sidebar p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .side-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+    }
+
+    .stat {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 18px;
+      padding: 0.9rem;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .workspace {
+      padding: 1.25rem;
+      animation: fadeRise 1000ms ease 120ms both;
+      position: relative;
+    }
+
+    .workspace::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(114, 212, 255, 0.07), transparent 50%, rgba(34, 197, 94, 0.04));
+      pointer-events: none;
+    }
+
+    header {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.9rem 1rem 1.1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .title h2 {
+      margin: 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.04em;
+    }
+
+    .title p {
+      margin: 0.3rem 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .btn {
+      border: 0;
+      cursor: pointer;
+      border-radius: 0.9rem;
+      padding: 0.85rem 1rem;
+      font-weight: 700;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0.6rem;
+      margin: 0.9rem 0 0.4rem;
+    }
+
+    .tab {
+      padding: 0.5rem 0.9rem;
+      border-radius: 0.7rem;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.02);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .tab.active {
+      background: linear-gradient(135deg, var(--accent), #b7f0ff);
+      color: #06111f;
+      box-shadow: 0 8px 24px rgba(114,212,255,0.12);
+    }
+
+    .btn-danger {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.22);
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      padding: 1rem;
+      display: grid;
+      gap: 1rem;
+    }
+
+    .message {
+      min-height: 1.5rem;
+      color: #fde68a;
+      font-size: 0.88rem;
+    }
+
+    .consultation {
+      display: grid;
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+    }
+
+    .consultation-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .consultation-head h3 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .consultation-head span {
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    .tab-panel#tab-upload .grid {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .tab-panel#tab-upload .grid > .card {
+      width: 100%;
+      max-width: none;
+      min-height: 720px;
+    }
+
+    .tab-panel#tab-upload .card form {
+      display: grid;
+      gap: 0.15rem;
+    }
+
+    .tab-panel#tab-upload .card h3 {
+      font-size: 1.2rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .tab-panel#tab-upload .card .info {
+      margin-top: 1rem;
+      max-width: 72ch;
+    }
+
+    .card {
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      border-radius: 22px;
+      padding: 1rem;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(114, 212, 255, 0.06), transparent 60%);
+      pointer-events: none;
+    }
+
+    .card h3 {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    label {
+      display: block;
+      margin: 0.85rem 0 0.45rem;
+      color: rgba(238, 244, 255, 0.86);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      border-radius: 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 17, 32, 0.7);
+      color: var(--text);
+      outline: none;
+      font-size: 0.96rem;
+      transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+
+    input:focus, textarea:focus {
+      border-color: rgba(114, 212, 255, 0.72);
+      box-shadow: 0 0 0 4px rgba(114, 212, 255, 0.11);
+      transform: translateY(-1px);
+    }
+
+    select {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      border-radius: 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 17, 32, 0.7);
+      color: var(--text);
+      outline: none;
+      font-size: 0.96rem;
+      transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+
+    select:focus {
+      border-color: rgba(114, 212, 255, 0.72);
+      box-shadow: 0 0 0 4px rgba(114, 212, 255, 0.11);
+      transform: translateY(-1px);
+    }
+
+    textarea { min-height: 92px; resize: vertical; }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+    }
+
+    .primary {
+      margin-top: 1rem;
+      width: 100%;
+      color: #06111f;
+      background: linear-gradient(135deg, var(--accent), #b7f0ff);
+      box-shadow: 0 12px 24px rgba(114, 212, 255, 0.16);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .primary:hover { filter: brightness(1.04); }
+
+    .docs {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .doc-empty {
+      padding: 0.9rem 1rem;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
+
+    .storage-card {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr; /* usar uma coluna agora que o gráfico foi removido */
+      align-items: start;
+    }
+
+    .storage-chart {
+      --storage-angle: 0deg;
+      width: 180px;
+      height: 180px;
+      margin: 0 auto;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at center, rgba(7, 17, 31, 0.96) 52%, transparent 53%),
+        conic-gradient(var(--accent) 0 var(--storage-angle), rgba(255,255,255,0.08) var(--storage-angle) 360deg);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 18px 42px rgba(0,0,0,0.28);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .storage-chart::before {
+      content: '';
+      position: absolute;
+      inset: 16px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .storage-chart .center {
+      text-align: center;
+      display: grid;
+      gap: 0.2rem;
+      z-index: 1;
+    }
+
+    .storage-chart .center strong {
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .storage-chart .center span {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .storage-details {
+      display: grid;
+      gap: 0.8rem;
+      align-items: center;
+    }
+
+    .storage-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .storage-line strong {
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .storage-bar {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    .storage-bar span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), #b7f0ff);
+      width: 0%;
+      transition: width 180ms ease;
+    }
+
+    .doc {
+      padding: 0.95rem 1rem;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      cursor: pointer;
+    }
+
+    .doc strong { display: block; margin-bottom: 0.25rem; }
+    .doc small { color: var(--muted); }
+
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    .btn-secondary {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-success {
+      color: #bbf7d0;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.22);
+    }
+
+    .info { color: var(--muted); font-size: 0.84rem; line-height: 1.5; }
+
+    .split-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 1rem;
+    }
+
+    .modal {
+      width: min(520px, 100%);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(11, 18, 34, 0.96);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      padding: 1rem;
+      display: grid;
+      gap: 0.85rem;
+    }
+
+    .modal h4 {
+      margin: 0;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .modal p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 0.4rem;
+    }
+
+    .btn[disabled] {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.2);
+    }
+
+    .details-grid {
+      display: grid;
+      gap: 0.75rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .details-item {
+      padding: 0.9rem 1rem;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .details-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-bottom: 0.35rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .details-item strong {
+      display: block;
+      color: var(--text);
+      font-size: 0.98rem;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .details-wide {
+      grid-column: 1 / -1;
+    }
+
+    .footer {
+      position: relative;
+      z-index: 1;
+      margin-top: 1rem;
+      padding: 1rem 0 0.25rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .footer strong {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    @keyframes fadeRise {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(114, 212, 255, 0.18), 0 0 36px rgba(114, 212, 255, 0.06); }
+      50% { box-shadow: 0 0 28px rgba(114, 212, 255, 0.3), 0 0 60px rgba(114, 212, 255, 0.12); }
+    }
+
+    @keyframes ntiGlow {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.7; }
+    }
+
+    @keyframes titlePulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 0.82; }
+    }
+
+    @keyframes gridMove {
+      0% { transform: perspective(700px) rotateX(60deg) translateY(20vh) scale(1.1); }
+      100% { transform: perspective(700px) rotateX(60deg) translateY(24vh) scale(1.1); }
+    }
+
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(1); opacity: 0.26; }
+      50% { transform: scale(1.12); opacity: 0.42; }
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    @media (max-width: 1180px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: relative; top: 0; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .shell { padding: 0.85rem; }
+      .workspace, .sidebar { border-radius: 22px; }
+      .content, .workspace { padding: 0.85rem; }
+      .metrics { grid-template-columns: 1fr; }
+      .doc { flex-direction: column; align-items: stretch; }
+      .actions { justify-content: stretch; }
+      .actions .btn { flex: 1; }
+      .split, .split-panel { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="orb one"></div>
+  <div class="orb two"></div>
+  <div class="floating-elements" id="floatingElements"></div>
+
+  <main class="shell">
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="eyebrow">Sistema de digitalização</div>
+        <h1><span>Digitalização</span><span>de</span><span>Documentos</span></h1>
+        <div class="nti">NTI</div>
+        <p>
+          Portal de consulta, cadastro, visualização e download de documentos.
+        </p>
+        
+      </aside>
+
+      <section class="workspace">
+        <header>
+          <div class="title">
+            <h2>Sistema de Digitalização</h2>
+            <p>Consulta e gerenciamento de documentos em um único painel</p>
+          </div>
+          <button class="btn btn-danger" id="logoutBtn">Sair</button>
+        </header>
+        <div class="tabs" role="tablist" aria-label="Navegação">
+          <button class="tab active" data-tab="upload">Digitalização</button>
+          <button class="tab" data-tab="consult">Consulta</button>
+          <button class="tab" data-tab="stats">Estatísticas</button>
+          <button class="tab" data-tab="logs" id="logsTabBtn" style="display:none;">Notificações</button>
+          <button class="tab" data-tab="users" id="usersTabBtn" style="display:none;">Usuários</button>
+        </div>
+
+        <div class="content">
+          <div id="message" class="message"></div>
+
+          <!-- Upload tab -->
+          <div id="tab-upload" class="tab-panel">
+            <div class="grid">
+              <section class="card">
+                <h3>Novo documento</h3>
+                <form id="uploadForm">
+                <label for="pdf">PDF</label>
+                <input id="pdf" type="file" accept="application/pdf" required />
+
+                <label for="nome">Nome</label>
+                <input id="nome" required />
+
+                <div class="split">
+                  <div>
+                    <label for="protocolo">Protocolo</label>
+                    <input id="protocolo" required />
+                  </div>
+                  <div>
+                    <label for="data_entrada">Data de entrada</label>
+                    <input id="data_entrada" type="date" required />
+                  </div>
+                </div>
+
+                <label for="municipio">Município</label>
+                <input id="municipio" required />
+
+                <label for="assunto">Assunto</label>
+                <textarea id="assunto" required></textarea>
+
+                <label for="interessados">Interessados</label>
+                <textarea id="interessados"></textarea>
+
+                <button class="btn primary" type="submit">Enviar</button>
+              </form>
+              <p class="info">Os documentos são enviados, armazenados e continuam disponíveis para consulta e download.</p>
+            </section>
+              </div>
+            </div>
+
+            <!-- Consulta tab -->
+            <div id="tab-consult" class="tab-panel" style="display:none;">
+              <section class="card consultation">
+                <div class="consultation-head">
+                  <h3>Consulta de documentos</h3>
+                  <span>Filtre e encontre registros rapidamente</span>
+                </div>
+                <input id="docSearch" class="doc-search" placeholder="Buscar por nome, protocolo ou município" />
+              </section>
+
+              <section class="card">
+                <h3>Documentos cadastrados</h3>
+                <div id="docs" class="docs">
+                  <div class="doc-empty">Carregando documentos...</div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Estatísticas tab -->
+            <div id="tab-stats" class="tab-panel" style="display:none;">
+              <section class="card">
+                <h3>Estatísticas</h3>
+                <div class="storage-card">
+                  <div class="storage-details">
+                    <div class="metrics">
+                      <div class="metric"><strong id="metricTotal">0</strong><span>Documentos totais</span></div>
+                      <div class="metric"><strong id="metricVisible">0</strong><span>Na consulta atual</span></div>
+                      <div class="metric"><strong id="metricStorageUsed">0 MB</strong><span>Armazenamento usado</span></div>
+                    </div>
+                    <div class="storage-bar"><span id="storageBarFill" style="width:0%"></span></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Usuários tab -->
+            <div id="tab-users" class="tab-panel" style="display:none;">
+              <div class="grid">
+                <section class="card">
+                  <h3>Criar usuário</h3>
+                  <form id="userForm">
+                    <label for="user_nome">Nome</label>
+                    <input id="user_nome" required />
+
+                    <label for="user_sobrenome">Sobrenome</label>
+                    <input id="user_sobrenome" required />
+
+                    <label for="user_username">Usuário</label>
+                    <input id="user_username" required />
+
+                    <label for="user_password">Senha</label>
+                    <input id="user_password" type="password" required />
+
+                    <label for="user_role">Perfil</label>
+                    <select id="user_role" required>
+                      <option value="usuario">Usuário</option>
+                      <option value="admin">Administrador</option>
+                    </select>
+
+                    <button class="btn primary" type="submit">Criar usuário</button>
+                  </form>
+                </section>
+
+                <section class="card">
+                  <h3>Usuários cadastrados</h3>
+                  <div id="usersList" class="docs">
+                    <div class="doc-empty">Carregando usuários...</div>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <!-- Logs / Notificações tab -->
+            <div id="tab-logs" class="tab-panel" style="display:none;">
+              <div class="grid">
+                <section class="card">
+                  <h3>Notificações recentes</h3>
+                  <div id="notificationsList" class="docs">
+                    <div class="doc-empty">Carregando notificações...</div>
+                  </div>
+                </section>
+
+                <section class="card">
+                  <h3>Histórico / Auditoria</h3>
+                  <div id="logsList" class="docs">
+                    <div class="doc-empty">Carregando histórico...</div>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+          </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Desenvolvido por <strong>Hiago</strong>
+  </footer>
+
+  <div id="deleteModalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+      <h4 id="deleteModalTitle">Confirmar exclusão</h4>
+      <p id="deleteModalText">Tem certeza que deseja apagar este documento?</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="deleteCancelBtn" type="button">Cancelar</button>
+        <button class="btn btn-danger" id="deleteConfirmBtn" type="button" disabled>Sim (5)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailsModalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detailsModalTitle">
+      <h4 id="detailsModalTitle">Detalhes do documento</h4>
+      <p id="detailsModalSubtitle">Carregando informações...</p>
+      <div id="detailsModalBody" class="details-grid"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="detailsCloseBtn" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="userEditModalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="userEditModalTitle">
+      <h4 id="userEditModalTitle">Editar usuário</h4>
+      <p id="userEditModalSubtitle">Ajuste os dados abaixo. A senha só muda se você preencher o campo novo.</p>
+      <div class="details-grid">
+        <div class="details-item details-wide">
+          <span>Nome</span>
+          <input id="userEditNome" />
+        </div>
+        <div class="details-item details-wide">
+          <span>Sobrenome</span>
+          <input id="userEditSobrenome" />
+        </div>
+        <div class="details-item details-wide">
+          <span>Usuário</span>
+          <input id="userEditUsername" />
+        </div>
+        <div class="details-item">
+          <span>Perfil</span>
+          <select id="userEditRole">
+            <option value="usuario">Usuário</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+        <div class="details-item">
+          <span>Status</span>
+          <select id="userEditActive">
+            <option value="true">Ativo</option>
+            <option value="false">Inativo</option>
+          </select>
+        </div>
+        <div class="details-item details-wide">
+          <span>Nova senha</span>
+          <input id="userEditPassword" type="password" placeholder="Deixe em branco se não quiser trocar" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="userEditCancelBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="userEditSaveBtn" type="button">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const message = document.getElementById('message');
+    const docs = document.getElementById('docs');
+    const uploadForm = document.getElementById('uploadForm');
+    const canvas = document.getElementById('bgCanvas');
+    const floatingElements = document.getElementById('floatingElements');
+    const docSearch = document.getElementById('docSearch');
+    const metricTotal = document.getElementById('metricTotal');
+    const metricVisible = document.getElementById('metricVisible');
+    const metricStorageUsed = document.getElementById('metricStorageUsed');
+    const storageBarFill = document.getElementById('storageBarFill');
+    const usersTabBtn = document.getElementById('usersTabBtn');
+    const logsTabBtn = document.getElementById('logsTabBtn');
+    const notificationsList = document.getElementById('notificationsList');
+    const logsList = document.getElementById('logsList');
+    const usersList = document.getElementById('usersList');
+    const userForm = document.getElementById('userForm');
+    const deleteModalBackdrop = document.getElementById('deleteModalBackdrop');
+    const deleteModalText = document.getElementById('deleteModalText');
+    const deleteCancelBtn = document.getElementById('deleteCancelBtn');
+    const deleteConfirmBtn = document.getElementById('deleteConfirmBtn');
+    const detailsModalBackdrop = document.getElementById('detailsModalBackdrop');
+    const detailsModalSubtitle = document.getElementById('detailsModalSubtitle');
+    const detailsModalBody = document.getElementById('detailsModalBody');
+    const detailsCloseBtn = document.getElementById('detailsCloseBtn');
+    const userEditModalBackdrop = document.getElementById('userEditModalBackdrop');
+    const userEditNome = document.getElementById('userEditNome');
+    const userEditSobrenome = document.getElementById('userEditSobrenome');
+    const userEditUsername = document.getElementById('userEditUsername');
+    const userEditRole = document.getElementById('userEditRole');
+    const userEditActive = document.getElementById('userEditActive');
+    const userEditPassword = document.getElementById('userEditPassword');
+    const userEditCancelBtn = document.getElementById('userEditCancelBtn');
+    const userEditSaveBtn = document.getElementById('userEditSaveBtn');
+    let allUsers = [];
+    let editingUserId = null;
+
+    // Usa a origem atual da aplicação e mantém as credenciais no mesmo domínio.
+    const BACKEND_ORIGIN = (window.BACKEND_URL && String(window.BACKEND_URL).trim()) || location.origin;
+    function apiFetch(path, opts = {}) {
+      const url = (path && path.startsWith('/') ? BACKEND_ORIGIN + path : path);
+      return fetch(url, { credentials: 'same-origin', ...opts });
+    }
+
+    let currentUser = { role: 'admin' };
+
+    let allDocuments = [];
+    let pendingDeleteDocId = null;
+    let deleteCountdownTimer = null;
+    let pendingDetailsDocId = null;
+    document.getElementById('data_entrada').valueAsDate = new Date();
+
+    function showMessage(text) {
+      message.textContent = text || '';
+    }
+
+    function formatDate(value) {
+      if (!value) return '-';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString('pt-BR');
+    }
+
+    function openDetailsModal() {
+      if (detailsModalBackdrop) {
+        detailsModalBackdrop.style.display = 'flex';
+        detailsModalBackdrop.setAttribute('aria-hidden', 'false');
+      }
+    }
+
+    function closeDetailsModal() {
+      pendingDetailsDocId = null;
+      if (detailsModalBackdrop) {
+        detailsModalBackdrop.style.display = 'none';
+        detailsModalBackdrop.setAttribute('aria-hidden', 'true');
+      }
+      if (detailsModalSubtitle) detailsModalSubtitle.textContent = 'Carregando informações...';
+      if (detailsModalBody) detailsModalBody.innerHTML = '';
+    }
+
+    function renderDetailsFields(documento) {
+      const fields = [
+        { label: 'Nome', value: documento.nome },
+        { label: 'Protocolo', value: documento.protocolo },
+        { label: 'Município', value: documento.municipio },
+        { label: 'Enviado por', value: documento.uploaded_by || 'Desconhecido' },
+        { label: 'Data de entrada', value: documento.data_entrada },
+        { label: 'Interessados', value: documento.interessados || '-' },
+        { label: 'Assunto', value: documento.assunto },
+        { label: 'Tamanho do arquivo', value: documento.tamanho_arquivo ? formatBytes(documento.tamanho_arquivo) : '-' },
+        { label: 'Criado em', value: documento.criado_em },
+        { label: 'Atualizado em', value: documento.atualizado_em },
+        { label: 'Texto extraído', value: documento.texto_extraido || '-' }
+      ];
+
+      if (detailsModalSubtitle) {
+        detailsModalSubtitle.textContent = `Documento #${documento.id}${documento.uploaded_by ? ` • ${documento.uploaded_by}` : ''}`;
+      }
+
+      if (detailsModalBody) {
+        detailsModalBody.innerHTML = fields.map((field) => `
+          <div class="details-item ${['Assunto', 'Interessados', 'Texto extraído'].includes(field.label) ? 'details-wide' : ''}">
+            <span>${field.label}</span>
+            <strong>${field.label === 'Texto extraído' ? `<pre style="white-space:pre-wrap;margin:0;font:inherit;">${String(field.value || '-')}</pre>` : (field.label.includes('Data') || field.label.includes('Criado') || field.label.includes('Atualizado') ? formatDate(field.value) : String(field.value || '-'))}</strong>
+          </div>
+        `).join('');
+      }
+    }
+
+    async function openDocumentDetails(id) {
+      pendingDetailsDocId = id;
+      openDetailsModal();
+      if (detailsModalSubtitle) detailsModalSubtitle.textContent = 'Carregando informações...';
+      if (detailsModalBody) detailsModalBody.innerHTML = '<div class="doc-empty details-wide">Buscando detalhes do documento...</div>';
+
+      try {
+        const response = await apiFetch(`/documentos/${id}`);
+        if (!response.ok) throw new Error('Falha ao carregar detalhes');
+        const data = await response.json();
+        if (pendingDetailsDocId !== id) return;
+        renderDetailsFields(data.documento || data);
+      } catch (error) {
+        if (detailsModalSubtitle) detailsModalSubtitle.textContent = 'Erro ao carregar detalhes';
+        if (detailsModalBody) detailsModalBody.innerHTML = '<div class="doc-empty details-wide">Não foi possível carregar os detalhes do documento.</div>';
+      }
+    }
+
+    function closeDeleteModal() {
+      if (deleteCountdownTimer) {
+        clearInterval(deleteCountdownTimer);
+        deleteCountdownTimer = null;
+      }
+      pendingDeleteDocId = null;
+      if (deleteModalBackdrop) {
+        deleteModalBackdrop.style.display = 'none';
+        deleteModalBackdrop.setAttribute('aria-hidden', 'true');
+      }
+      if (deleteConfirmBtn) {
+        deleteConfirmBtn.disabled = true;
+        deleteConfirmBtn.textContent = 'Sim (5)';
+      }
+    }
+
+    function openDeleteModal(docId, docNome) {
+      pendingDeleteDocId = docId;
+      if (deleteModalText) {
+        deleteModalText.textContent = `Tem certeza que deseja apagar o documento "${docNome || 'sem nome'}"? Esta ação não pode ser desfeita.`;
+      }
+      if (deleteModalBackdrop) {
+        deleteModalBackdrop.style.display = 'flex';
+        deleteModalBackdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      let seconds = 5;
+      if (deleteConfirmBtn) {
+        deleteConfirmBtn.disabled = true;
+        deleteConfirmBtn.textContent = `Sim (${seconds})`;
+      }
+
+      if (deleteCountdownTimer) clearInterval(deleteCountdownTimer);
+      deleteCountdownTimer = setInterval(() => {
+        seconds -= 1;
+        if (seconds <= 0) {
+          clearInterval(deleteCountdownTimer);
+          deleteCountdownTimer = null;
+          if (deleteConfirmBtn) {
+            deleteConfirmBtn.disabled = false;
+            deleteConfirmBtn.textContent = 'Sim, apagar';
+          }
+          return;
+        }
+        if (deleteConfirmBtn) {
+          deleteConfirmBtn.textContent = `Sim (${seconds})`;
+        }
+      }, 1000);
+    }
+
+    function requestDeleteDocument(id) {
+      if (currentUser.role !== 'admin') {
+        showMessage('Apenas administradores podem apagar documentos.');
+        return;
+      }
+      const doc = allDocuments.find((d) => Number(d.id) === Number(id));
+      openDeleteModal(id, doc && doc.nome);
+    }
+
+    async function confirmDeleteDocument() {
+      if (!pendingDeleteDocId) return;
+      const response = await apiFetch(`/documentos/${pendingDeleteDocId}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) {
+        showMessage(data.erro || 'Falha ao excluir documento');
+        return;
+      }
+      closeDeleteModal();
+      showMessage('Documento excluído com sucesso.');
+      await loadDocs();
+      await loadStats();
+    }
+
+    function setupCanvas() {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const particles = [];
+      const maxDistance = 150;
+      const count = 46;
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      resize();
+      window.addEventListener('resize', resize);
+
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          vx: (Math.random() - 0.5) * 0.42,
+          vy: (Math.random() - 0.5) * 0.42,
+          size: 1 + Math.random() * 2,
+        });
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        particles.forEach((particle, index) => {
+          particle.x += particle.vx;
+          particle.y += particle.vy;
+
+          if (particle.x < 0 || particle.x > canvas.width) particle.vx *= -1;
+          if (particle.y < 0 || particle.y > canvas.height) particle.vy *= -1;
+
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(114, 212, 255, 0.42)';
+          ctx.fill();
+
+          for (let other = index + 1; other < particles.length; other++) {
+            const otherParticle = particles[other];
+            const dx = particle.x - otherParticle.x;
+            const dy = particle.y - otherParticle.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < maxDistance) {
+              ctx.beginPath();
+              ctx.moveTo(particle.x, particle.y);
+              ctx.lineTo(otherParticle.x, otherParticle.y);
+              ctx.strokeStyle = `rgba(114, 212, 255, ${0.12 * (1 - distance / maxDistance)})`;
+              ctx.stroke();
+            }
+          }
+        });
+
+        requestAnimationFrame(animate);
+      }
+
+      animate();
+    }
+
+    function setupDecorations() {
+      const icons = ['DB', 'PDF', 'NTI', 'API', 'SEC', 'ARC'];
+      const positions = [
+        { left: '12%', top: '12%' },
+        { left: '84%', top: '18%' },
+        { left: '8%', top: '70%' },
+        { left: '88%', top: '74%' },
+        { left: '4%', top: '44%' },
+        { left: '94%', top: '52%' },
+      ];
+
+      positions.forEach((position, index) => {
+        const icon = document.createElement('div');
+        icon.className = 'floating-icon';
+        icon.style.left = position.left;
+        icon.style.top = position.top;
+        icon.style.animationDelay = `${index * 0.5}s`;
+        icon.style.fontSize = index % 2 === 0 ? '0.8rem' : '0.95rem';
+        icon.textContent = icons[index];
+        floatingElements.appendChild(icon);
+      });
+
+      for (let i = 0; i < 16; i++) {
+        const particle = document.createElement('span');
+        particle.className = 'particle';
+        const size = 2 + Math.random() * 4;
+        particle.style.width = `${size}px`;
+        particle.style.height = `${size}px`;
+        particle.style.left = `${Math.random() * 100}%`;
+        particle.style.top = `${Math.random() * 100}%`;
+        particle.style.animation = `float ${5 + Math.random() * 4}s ease-in-out infinite`;
+        particle.style.animationDelay = `${Math.random() * 4}s`;
+        floatingElements.appendChild(particle);
+      }
+    }
+
+    async function loadDocs() {
+      try {
+        const response = await apiFetch('/documentos?limite=1000&pagina=1');
+        if (!response.ok) {
+          throw new Error('Falha ao carregar');
+        }
+        const data = await response.json();
+        allDocuments = data.documentos || [];
+        renderDocs();
+      } catch (error) {
+        console.error('loadDocs error:', error);
+        showMessage('Falha ao conectar com o servidor. Verifique o backend.');
+        allDocuments = [];
+        renderDocs();
+        return;
+      }
+    }
+
+    async function loadProfile() {
+      try {
+        const response = await apiFetch('/auth/me');
+        if (!response.ok) throw new Error('Sem sessão');
+        const data = await response.json();
+        currentUser = data.usuario || currentUser;
+      } catch (error) {
+        currentUser = currentUser || { role: 'admin' };
+      }
+
+      if (usersTabBtn) {
+        usersTabBtn.style.display = currentUser.role === 'admin' ? '' : 'none';
+      }
+    }
+
+    function formatBytes(bytes) {
+      const value = Number(bytes || 0);
+      if (!value) return '0 MB';
+      const mb = value / (1024 * 1024);
+      if (mb < 1024) return `${mb.toFixed(1)} MB`;
+      const gb = mb / 1024;
+      return `${gb.toFixed(2)} GB`;
+    }
+
+    function updateStorageVisualization(percent) {
+      const safePercent = Math.min(100, Math.max(0, Number(percent) || 0));
+      if (storageBarFill) storageBarFill.style.width = `${safePercent}%`;
+    }
+
+    async function loadStats() {
+      try {
+        const response = await apiFetch('/documentos/estatisticas');
+        if (!response.ok) throw new Error('Falha ao carregar estatísticas');
+        const data = await response.json();
+        const storage = data.storage || {};
+
+        if (metricTotal) metricTotal.textContent = String(data.total_documentos || allDocuments.length);
+        if (metricVisible) metricVisible.textContent = String(allDocuments.length);
+        if (metricStorageUsed) metricStorageUsed.textContent = formatBytes(storage.bytes_usados);
+        updateStorageVisualization(storage.percent_usado || 0);
+      } catch (error) {
+        const used = allDocuments.length * 15 * 1024 * 1024;
+        if (metricStorageUsed) metricStorageUsed.textContent = formatBytes(used);
+        updateStorageVisualization(2);
+      }
+    }
+
+    async function loadUsers() {
+      if (!usersList) return;
+      if (currentUser.role !== 'admin') {
+        usersList.innerHTML = '<div class="doc-empty">Apenas administradores podem gerenciar usuários.</div>';
+        return;
+      }
+
+      try {
+        const response = await apiFetch('/usuarios');
+        if (!response.ok) throw new Error('Falha ao carregar usuários');
+        const data = await response.json();
+        const usuarios = data.usuarios || [];
+        allUsers = usuarios;
+
+        if (!usuarios.length) {
+          usersList.innerHTML = '<div class="doc-empty">Nenhum usuário encontrado.</div>';
+          return;
+        }
+
+        usersList.innerHTML = usuarios.map((user) => `
+          <div class="doc">
+            <div>
+              <strong>${user.nome} ${user.sobrenome}</strong>
+              <small>@${user.username} • ${user.role} • ${user.ativo ? 'ativo' : 'inativo'}</small>
+            </div>
+            <div class="actions">
+              <button class="btn btn-secondary" type="button" onclick="openEditUserModal(${user.id})">Editar</button>
+              <button class="btn btn-secondary" type="button" onclick="resetUserPassword(${user.id})">Resetar senha</button>
+              <button class="btn btn-secondary" type="button" onclick="toggleUserRole(${user.id}, '${user.role}')">Trocar perfil</button>
+              <button class="btn btn-secondary" type="button" onclick="toggleUserActive(${user.id}, ${user.ativo})">${user.ativo ? 'Desativar' : 'Ativar'}</button>
+              <button class="btn btn-danger" type="button" onclick="deleteUser(${user.id})">Excluir</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (error) {
+        usersList.innerHTML = '<div class="doc-empty">Erro ao carregar usuários.</div>';
+      }
+    }
+
+    async function loadLogs() {
+      if (!logsList) return;
+      try {
+        const response = await apiFetch('/logs?limit=200&pretty=true');
+        if (!response.ok) throw new Error('Falha ao carregar logs');
+        const data = await response.json();
+        const logs = data.logs || data || [];
+        renderLogs(logs);
+        renderNotifications(logs);
+      } catch (error) {
+        logsList.innerHTML = '<div class="doc-empty">Não foi possível carregar o histórico.</div>';
+        notificationsList.innerHTML = '<div class="doc-empty">Não foi possível carregar as notificações.</div>';
+      }
+    }
+
+    function renderNotifications(logs) {
+      if (!notificationsList) return;
+      const recent = (logs || []).filter(l => l).slice(0, 12);
+      if (!recent.length) {
+        notificationsList.innerHTML = '<div class="doc-empty">Sem notificações recentes.</div>';
+        return;
+      }
+      notificationsList.innerHTML = recent.map(l => `
+        <div class="doc">
+          <div>
+            <pre style="white-space:pre-wrap;margin:0;font:inherit;color:#222">${(l._pretty || l.event || l.message || JSON.stringify(l)).replace(/</g,'&lt;')}</pre>
+            <small style="display:block;margin-top:6px;color:#666">${new Date(l.timestamp).toLocaleString()}</small>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderLogs(logs) {
+      if (!logsList) return;
+      if (!logs || !logs.length) {
+        logsList.innerHTML = '<div class="doc-empty">Nenhum histórico encontrado.</div>';
+        return;
+      }
+      logsList.innerHTML = (logs || []).map(l => `
+        <div class="doc">
+          <div>
+            <strong>${l.event || l.message || 'Evento'}</strong>
+            <small>${l.level || ''} • ${l.user || 'sistema'}</small>
+            <div class="info">${l.detalhes ? JSON.stringify(l.detalhes) : ''}</div>
+          </div>
+          <div class="info">${new Date(l.timestamp).toLocaleString()}</div>
+        </div>
+      `).join('');
+    }
+
+    async function toggleUserRole(id, role) {
+      const nextRole = role === 'admin' ? 'usuario' : 'admin';
+      await apiFetch(`/usuarios/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: nextRole })
+      });
+      loadUsers();
+    }
+
+    function openEditUserModal(id) {
+      const user = allUsers.find((item) => Number(item.id) === Number(id));
+      if (!user || !userEditModalBackdrop) return;
+      editingUserId = id;
+      if (userEditNome) userEditNome.value = user.nome || '';
+      if (userEditSobrenome) userEditSobrenome.value = user.sobrenome || '';
+      if (userEditUsername) userEditUsername.value = user.username || '';
+      if (userEditRole) userEditRole.value = user.role || 'usuario';
+      if (userEditActive) userEditActive.value = String(!!user.ativo);
+      if (userEditPassword) userEditPassword.value = '';
+      userEditModalBackdrop.style.display = 'flex';
+      userEditModalBackdrop.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeEditUserModal() {
+      editingUserId = null;
+      if (userEditModalBackdrop) {
+        userEditModalBackdrop.style.display = 'none';
+        userEditModalBackdrop.setAttribute('aria-hidden', 'true');
+      }
+      if (userEditPassword) userEditPassword.value = '';
+    }
+
+    async function saveEditUser() {
+      if (!editingUserId) return;
+      const payload = {
+        nome: userEditNome ? userEditNome.value.trim() : '',
+        sobrenome: userEditSobrenome ? userEditSobrenome.value.trim() : '',
+        username: userEditUsername ? userEditUsername.value.trim() : '',
+        role: userEditRole ? userEditRole.value : 'usuario',
+        ativo: userEditActive ? userEditActive.value === 'true' : true
+      };
+
+      if (userEditPassword && userEditPassword.value.trim()) {
+        payload.password = userEditPassword.value.trim();
+      }
+
+      const response = await apiFetch(`/usuarios/${editingUserId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        showMessage(data.erro || 'Falha ao atualizar usuário');
+        return;
+      }
+
+      showMessage('Usuário atualizado com sucesso.');
+      closeEditUserModal();
+      loadUsers();
+    }
+
+    async function resetUserPassword(id) {
+      const novaSenha = window.prompt('Digite a nova senha para este usuário:');
+      if (!novaSenha || !novaSenha.trim()) return;
+
+      const response = await apiFetch(`/usuarios/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: novaSenha.trim() })
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        showMessage(data.erro || 'Falha ao resetar senha');
+        return;
+      }
+
+      showMessage('Senha atualizada com sucesso.');
+      loadUsers();
+    }
+
+    async function toggleUserActive(id, ativo) {
+      await apiFetch(`/usuarios/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ativo: !ativo })
+      });
+      loadUsers();
+    }
+
+    async function deleteUser(id) {
+      await apiFetch(`/usuarios/${id}`, { method: 'DELETE' });
+      loadUsers();
+    }
+
+    function renderDocs() {
+      const query = (docSearch && docSearch.value ? docSearch.value : '').trim().toLowerCase();
+      const filtered = allDocuments.filter((doc) => {
+        const searchable = `${doc.nome || ''} ${doc.protocolo || ''} ${doc.municipio || ''}`.toLowerCase();
+        return searchable.includes(query);
+      });
+
+      if (metricTotal) metricTotal.textContent = String(allDocuments.length);
+      if (metricVisible) metricVisible.textContent = String(filtered.length);
+
+      if (!filtered.length) {
+        docs.innerHTML = '<div class="doc-empty">Nenhum documento encontrado.</div>';
+        return;
+      }
+
+      docs.innerHTML = filtered.map((doc) => `
+        <div class="doc" data-id="${doc.id}" onclick="openDocumentDetails(${doc.id})">
+          <div>
+            <strong>${doc.nome}</strong>
+            <small>${doc.uploaded_by ? `Enviado por ${doc.uploaded_by}` : 'Enviado por desconhecido'}</small><br />
+            <small>${doc.protocolo} • ${doc.municipio || ''}</small>
+          </div>
+          <div class="actions">
+            <button class="btn btn-secondary" type="button" onclick="window.open('${BACKEND_ORIGIN}/documentos/${doc.id}/visualizar', '_blank'); event.stopPropagation();">Visualizar</button>
+            <button class="btn btn-success" type="button" onclick="window.open('${BACKEND_ORIGIN}/documentos/${doc.id}/download', '_blank'); event.stopPropagation();">Baixar</button>
+            ${currentUser.role === 'admin' ? `<button class="btn btn-danger" type="button" onclick="requestDeleteDocument(${doc.id}); event.stopPropagation();">Apagar</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    (function setupTabs(){
+      const tabs = Array.from(document.querySelectorAll('.tab'));
+      function showTab(name) {
+        tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+        const panels = Array.from(document.querySelectorAll('.tab-panel'));
+        panels.forEach((p) => p.style.display = p.id === `tab-${name}` ? '' : 'none');
+      }
+      tabs.forEach((t) => t.addEventListener('click', () => { showTab(t.dataset.tab); }));
+      showTab('upload');
+    })();
+
+    if (docSearch) docSearch.addEventListener('input', () => {
+      const consultTab = document.querySelector('.tab[data-tab="consult"]');
+      if (consultTab) consultTab.click();
+      renderDocs();
+    });
+
+    uploadForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const file = document.getElementById('pdf').files[0];
+      if (!file) {
+        showMessage('Selecione um PDF.');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('pdf', file);
+      formData.append('nome', document.getElementById('nome').value);
+      formData.append('protocolo', document.getElementById('protocolo').value);
+      formData.append('data_entrada', document.getElementById('data_entrada').value);
+      formData.append('municipio', document.getElementById('municipio').value);
+      formData.append('assunto', document.getElementById('assunto').value);
+      formData.append('interessados', document.getElementById('interessados').value);
+
+      showMessage('Enviando...');
+      const response = await apiFetch('/documentos/upload', { method: 'POST', body: formData });
+      const data = await response.json();
+      if (!response.ok) {
+        showMessage(data.erro || 'Falha no upload');
+        return;
+      }
+
+      showMessage('Documento enviado com sucesso.');
+      uploadForm.reset();
+      document.getElementById('data_entrada').valueAsDate = new Date();
+      await loadDocs();
+      loadStats();
+    });
+
+    if (userForm) {
+      userForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const payload = {
+          nome: document.getElementById('user_nome').value,
+          sobrenome: document.getElementById('user_sobrenome').value,
+          username: document.getElementById('user_username').value,
+          password: document.getElementById('user_password').value,
+          role: document.getElementById('user_role').value
+        };
+
+        const response = await apiFetch('/usuarios', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          showMessage(data.erro || 'Falha ao criar usuário');
+          return;
+        }
+
+        showMessage('Usuário criado com sucesso.');
+        userForm.reset();
+        loadUsers();
+      });
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await apiFetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/login/';
+    });
+
+    if (deleteCancelBtn) {
+      deleteCancelBtn.addEventListener('click', closeDeleteModal);
+    }
+    if (deleteConfirmBtn) {
+      deleteConfirmBtn.addEventListener('click', confirmDeleteDocument);
+    }
+    if (deleteModalBackdrop) {
+      deleteModalBackdrop.addEventListener('click', (event) => {
+        if (event.target === deleteModalBackdrop) closeDeleteModal();
+      });
+    }
+    if (detailsCloseBtn) {
+      detailsCloseBtn.addEventListener('click', closeDetailsModal);
+    }
+    if (detailsModalBackdrop) {
+      detailsModalBackdrop.addEventListener('click', (event) => {
+        if (event.target === detailsModalBackdrop) closeDetailsModal();
+      });
+    }
+    if (userEditCancelBtn) {
+      userEditCancelBtn.addEventListener('click', closeEditUserModal);
+    }
+    if (userEditSaveBtn) {
+      userEditSaveBtn.addEventListener('click', saveEditUser);
+    }
+    if (userEditModalBackdrop) {
+      userEditModalBackdrop.addEventListener('click', (event) => {
+        if (event.target === userEditModalBackdrop) closeEditUserModal();
+      });
+    }
+
+    setupDecorations();
+    setupCanvas();
+    loadProfile().then(async () => {
+      await loadDocs();
+      await loadStats();
+      await loadUsers();
+      if (logsTabBtn) logsTabBtn.style.display = currentUser.role === 'admin' ? '' : 'none';
+      if (logsTabBtn && logsTabBtn.dataset && logsTabBtn.dataset.tab === 'logs') {
+      }
+      await loadLogs();
+      setInterval(() => { loadLogs(); }, 30000);
+    });
+  </script>
+</body>
+</html>

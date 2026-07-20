@@ -8,29 +8,29 @@ const {
   listarDocumentos,
   obterDocumento,
   downloadDocumento,
-  visualizarDocumento
+  visualizarDocumento,
+  excluirDocumento,
+  estatisticasDocumentos
 } = require('../controllers/documentoController');
+const { autorizarRoles } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Garantir pasta de uploads
-const uploadDir = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+const uploadsDir = path.join(__dirname, '..', 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
-// Configuração do Multer
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
+  destination: function (req, file, cb) {
+    cb(null, uploadsDir);
   },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, `documento-${uniqueSuffix}${path.extname(file.originalname)}`);
+  filename: function (req, file, cb) {
+    const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `${unique}-${file.originalname}`);
   }
 });
 
-// Filtro para aceitar apenas PDFs
 const fileFilter = (req, file, cb) => {
   if (file.mimetype === 'application/pdf') {
     cb(null, true);
@@ -40,7 +40,7 @@ const fileFilter = (req, file, cb) => {
 };
 
 const maxUploadMbEnv = parseInt(process.env.MAX_UPLOAD_MB, 10);
-const maxUploadMb = Number.isFinite(maxUploadMbEnv) && maxUploadMbEnv > 0 ? maxUploadMbEnv : 200;
+const maxUploadMb = Number.isFinite(maxUploadMbEnv) && maxUploadMbEnv > 0 ? maxUploadMbEnv : 2048;
 const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
@@ -49,22 +49,17 @@ const upload = multer({
   }
 });
 
-// Rotas
 router.post('/upload', upload.single('pdf'), uploadDocumento);
-router.get('/documentos', listarDocumentos);
-router.get('/documentos/:id/visualizar', visualizarDocumento);
-router.get('/documentos/:id/download', downloadDocumento);
-router.get('/documentos/:id', obterDocumento);
+router.get('/', listarDocumentos);
+router.get('/estatisticas', estatisticasDocumentos);
 router.get('/disco/info', (req, res) => {
   // Obter informações de disco do sistema
   try {
     const uploadsDir = path.join(__dirname, '..', 'uploads');
     
-    // Usar 'df' no Linux/Mac ou 'fsutil' no Windows para obter espaço em disco
     let diskInfo = {};
     
     if (process.platform === 'win32') {
-      // Windows: usar fsutil
       const { execSync } = require('child_process');
       try {
         const drive = uploadsDir.split(':')[0] + ':';
@@ -81,7 +76,6 @@ router.get('/disco/info', (req, res) => {
           percent: Math.round((usedBytes / totalBytes) * 100)
         };
       } catch (e) {
-        // Se fsutil falhar, usar estimativa
         diskInfo = {
           total: 1099511627776, // 1TB padrão
           free: 549755813888,   // 512GB
@@ -90,7 +84,6 @@ router.get('/disco/info', (req, res) => {
         };
       }
     } else {
-      // Linux/Mac: usar df
       const { execSync } = require('child_process');
       try {
         const output = execSync(`df -B1 ${uploadsDir}`, { encoding: 'utf8' });
@@ -107,7 +100,6 @@ router.get('/disco/info', (req, res) => {
           percent: Math.round((used / total) * 100)
         };
       } catch (e) {
-        // Se df falhar, usar estimativa
         diskInfo = {
           total: 1099511627776, // 1TB padrão
           free: 549755813888,   // 512GB
@@ -130,5 +122,10 @@ router.get('/disco/info', (req, res) => {
     });
   }
 });
+
+router.get('/:id/visualizar', visualizarDocumento);
+router.get('/:id/download', downloadDocumento);
+router.get('/:id', obterDocumento);
+router.delete('/:id', autorizarRoles('admin'), excluirDocumento);
 
 module.exports = router;
