@@ -32,16 +32,16 @@ const seedUsuarios = async () => {
           password_hash: hashPassword(user.password),
           role: user.role
         });
-        console.log(`✅ Usuário criado: ${user.nome} ${user.sobrenome} (${user.username})`);
+        console.log(`Usuário criado: ${user.nome} ${user.sobrenome} (${user.username})`);
       } else {
-        console.log(`⚠️  Usuário já existe: ${user.username}`);
+        console.log(`Usuário já existe: ${user.username}`);
       }
     }
 
-    console.log('\n✅ Seed de usuários concluído!');
+    console.log('\nSeed de usuários concluído.');
     process.exit(0);
   } catch (error) {
-    console.error('❌ Erro ao fazer seed de usuários:', error);
+    console.error('Erro ao fazer seed de usuários:', error);
     process.exit(1);
   }
 };

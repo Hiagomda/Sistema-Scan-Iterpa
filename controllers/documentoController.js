@@ -104,11 +104,11 @@ const uploadDocumento = async (req, res) => {
         );
 
         dadosDocumento.texto_extraido = text;
-        console.log('✅ OCR concluído com sucesso!');
+        console.log('OCR concluído.');
 
         if (tempPath) try { fs.unlinkSync(tempPath); } catch(e) {}
       } catch (ocrError) {
-        console.error('⚠️ Erro no OCR (salvando sem texto extraído):', ocrError.message);
+        console.error('Erro no OCR (salvando sem texto extraído):', ocrError.message);
       }
     }
 

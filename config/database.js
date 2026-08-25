@@ -22,12 +22,12 @@ const sequelize = new Sequelize(
 const connectDB = async () => {
   try {
     await sequelize.authenticate();
-    console.log('✅ Conexão com MariaDB estabelecida com sucesso!');
+    console.log('Conexão com MariaDB estabelecida.');
     
     await sequelize.sync({ alter: false });
     // Garantir colunas extras necessárias sem depender de migration manual
     await ensureDocumentoColumns();
-    console.log('✅ Modelos sincronizados com o banco de dados!');
+    console.log('Modelos sincronizados com o banco.');
   } catch (error) {
     console.error('❌ Erro ao conectar ao banco de dados:', error);
     process.exit(1);

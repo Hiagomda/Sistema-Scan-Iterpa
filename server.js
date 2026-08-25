@@ -78,18 +78,14 @@ const startServer = async () => {
     
     // Iniciar servidor HTTP
     app.listen(PORT, () => {
-      console.log(`\n🚀 Servidor rodando na porta ${PORT}`);
-      console.log(`📍 URL: http://localhost:${PORT}`);
-      console.log(`\n📚 Endpoints disponíveis:`);
-      console.log(`   POST   /upload - Upload de documento PDF`);
-      console.log(`   GET    /documentos - Listar documentos`);
-      console.log(`   GET    /documentos/:id - Obter documento`);
-      console.log(`   GET    /documentos/:id/download - Download PDF`);
-      console.log(`   GET    /disco/info - Obter informações de disco`);
-      console.log(`\n💡 Dica: Use ?ocr=true no upload para extrair texto do PDF\n`);
+      console.log(`\nServidor rodando na porta ${PORT}`);
+      console.log(`URL: http://localhost:${PORT}`);
+      console.log(`Login: http://localhost:${PORT}/login`);
+      console.log(`App:   http://localhost:${PORT}/app`);
+      console.log(`\nDica: use ?ocr=true no upload para extrair texto do PDF\n`);
     });
   } catch (error) {
-    console.error('❌ Erro ao iniciar o servidor:', error);
+    console.error('Erro ao iniciar o servidor:', error);
     process.exit(1);
   }
 };
